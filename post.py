@@ -31,4 +31,5 @@ if P['kind'] == 'reel': c = call(f'{u}/media', media_type='REELS', video_url=url
 else: c = call(f'{u}/media', media_type='CAROUSEL', caption=P['caption'], children=','.join(ready(call(f'{u}/media', image_url=x, is_carousel_item='true')['id']) for x in urls))['id']
 r = call(f'{u}/media_publish', creation_id=ready(c))
 done.append({'id': P['id'], 'ig': r['id'], 'at': datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds'), 'kind': P['kind'], 'topic': P.get('topic')}); log.write_text(json.dumps(done, indent=0))
+wait[0].unlink(); [(R / 'media' / m).unlink() for m in P['media']]  # keeps the public folder under the 50 MB the file host allows
 print('posted', P['id'], 'left', len(wait) - 1)
