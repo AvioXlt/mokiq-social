@@ -1,11 +1,14 @@
 name: post
 on:
   workflow_dispatch:
-  schedule: # UTC; in winter Lithuania is +2: 7:12, 15:22, 17:37, 19:42
+  schedule: # UTC; in winter Lithuania is +2: 7:12, 10:07, 12:43, 15:22, 17:37, 19:42, 21:04. post.py says from which day the extra three count
     - cron: '12 5 * * *'
     - cron: '22 13 * * *'
     - cron: '37 15 * * *'
     - cron: '42 17 * * *'
+    - cron: '43 10 * * *'
+    - cron: '4 19 * * *'
+    - cron: '7 8 * * *'
 permissions: { contents: write }
 concurrency: post
 jobs:
@@ -15,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 post.py
-        env: { IG_TOKEN: '${{ secrets.IG_TOKEN }}' }
+        env: { IG_TOKEN: '${{ secrets.IG_TOKEN }}', SLOT: '${{ github.event.schedule }}' }
       - if: always()
         run: |
           git config user.name mokiq; git config user.email posts@users.noreply.github.com
