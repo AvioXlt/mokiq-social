@@ -19,9 +19,6 @@ def ready(i):
         if s.get('status_code') in ('ERROR', 'EXPIRED'): raise SystemExit(f'Media was refused: {s}')
         time.sleep(8)
     raise SystemExit('Media took too long')
-# Rapol, 2026-12-23: 4 posts today, 5 tomorrow, then 6, then 7 a day
-FROM = {'43 10 * * *': '2026-12-24', '4 19 * * *': '2026-12-25', '7 8 * * *': '2026-12-26'}
-if datetime.datetime.now(datetime.timezone.utc).date().isoformat() < FROM.get(os.environ.get('SLOT', ''), ''): print('This time of day starts later.'); sys.exit()
 if (R / 'PAUSED').exists(): print('Paused: delete the PAUSED file to go on.'); sys.exit()
 ids = {x['id'] for x in done}; wait = [p for p in sorted((R / 'queue').glob('*.json')) if p.stem not in ids]
 if not wait: raise SystemExit('The queue is empty.')

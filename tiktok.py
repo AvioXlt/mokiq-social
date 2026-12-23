@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Hands the next videos to Buffer, which publishes them on TikTok @mokiq.lt. Runs once a day in GitHub Actions; no computer needed.
 BUFFER_KEY comes from the repository secrets (scopes: posts, account, assets:read, assets:write).
-python3 tiktok.py          plans the free times of the next 2 days, 3 a day
+python3 tiktok.py          plans the free times of the next 2 days, 2 a day
 python3 tiktok.py --one    publishes one video right now (for a test)
 python3 tiktok.py --dry    shows the plan, sends nothing"""
 import base64, datetime as D, json, os, pathlib, sys, urllib.error, urllib.request, zoneinfo
 R = pathlib.Path(__file__).parent; KEY = os.environ.get('BUFFER_KEY', ''); VNO = zoneinfo.ZoneInfo('Europe/Vilnius')
-TIMES = ['07:38', '16:14', '20:21']; DAYS = 2; ONE = '--one' in sys.argv; DRY = '--dry' in sys.argv
+TIMES = ['12:14', '20:21']; DAYS = 2; ONE = '--one' in sys.argv; DRY = '--dry' in sys.argv
 log = R / 'tiktok.json'; done = json.loads(log.read_text()) if log.exists() else []
 def http(url, data, head):
     req = urllib.request.Request(url, data=data, headers={'Authorization': 'Bearer ' + KEY, 'User-Agent': 'mokiq-social', **head})

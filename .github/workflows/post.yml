@@ -1,14 +1,9 @@
 name: post
 on:
   workflow_dispatch:
-  schedule: # UTC; in winter Lithuania is +2: 7:12, 10:07, 12:43, 15:22, 17:37, 19:42, 21:04. post.py says from which day the extra three count
-    - cron: '12 5 * * *'
-    - cron: '22 13 * * *'
-    - cron: '37 15 * * *'
-    - cron: '42 17 * * *'
-    - cron: '43 10 * * *'
-    - cron: '4 19 * * *'
+  schedule: # UTC; in winter Lithuania is +2: 10:07 and 19:42
     - cron: '7 8 * * *'
+    - cron: '42 17 * * *'
 permissions: { contents: write }
 concurrency: post
 jobs:
