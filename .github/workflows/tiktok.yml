@@ -1,0 +1,20 @@
+name: tiktok
+on:
+  workflow_dispatch:
+    inputs:
+      one: { description: 'Publish one video now', type: boolean, default: true }
+  # schedule is switched on after the first test video is seen on TikTok
+permissions: { contents: write }
+concurrency: post
+jobs:
+  tiktok:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tiktok.py ${{ inputs.one && '--one' || '' }}
+        env: { BUFFER_KEY: '${{ secrets.BUFFER_KEY }}' }
+      - if: always()
+        run: |
+          git config user.name mokiq; git config user.email posts@users.noreply.github.com
+          git add -A; git diff --cached --quiet || { git commit -qm "tiktok"; git pull -q --rebase; git push -q; }

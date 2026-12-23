@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+"""Hands the next videos to Buffer, which publishes them on TikTok @mokiq.lt. Runs once a day in GitHub Actions; no computer needed.
+BUFFER_KEY comes from the repository secrets (scopes: posts, account, assets:read, assets:write).
+python3 tiktok.py          plans the free times of the next 2 days, 3 a day
+python3 tiktok.py --one    publishes one video right now (for a test)
+python3 tiktok.py --dry    shows the plan, sends nothing"""
+import base64, datetime as D, json, os, pathlib, sys, urllib.error, urllib.request, zoneinfo
+R = pathlib.Path(__file__).parent; KEY = os.environ.get('BUFFER_KEY', ''); VNO = zoneinfo.ZoneInfo('Europe/Vilnius')
+TIMES = ['07:38', '16:14', '20:21']; DAYS = 2; ONE = '--one' in sys.argv; DRY = '--dry' in sys.argv
+log = R / 'tiktok.json'; done = json.loads(log.read_text()) if log.exists() else []
+def http(url, data, head):
+    req = urllib.request.Request(url, data=data, headers={'Authorization': 'Bearer ' + KEY, 'User-Agent': 'mokiq-social', **head})
+    try: return json.load(urllib.request.urlopen(req, timeout=120))
+    except urllib.error.HTTPError as e: raise SystemExit(f"Buffer said {e.code}: {e.read().decode()[:400].replace(KEY or '-', '***')}")
+def gql(q, **v):
+    r = http('https://api.buffer.com', json.dumps({'query': q, 'variables': v}).encode(), {'Content-Type': 'application/json'})
+    if r.get('errors'): raise SystemExit(f"Buffer refused: {json.dumps(r['errors'])[:500]}")
+    return r['data']
+def upload(f, org):
+    b = f.read_bytes(); m = lambda s: base64.b64encode(s.encode()).decode()
+    a = http('https://uploads.buffer.com/uploads', b, {'Tus-Resumable': '1.0.0', 'Content-Type': 'application/offset+octet-stream', 'Upload-Metadata': f'filename {m(f.name)},organizationId {m(org)}', 'Upload-Length': str(len(b))})
+    return a['id']
+def caption(P): return P['caption'].replace('Daugiau tokių užduočių rasi mokiq.lt, nuoroda profilyje.', 'Daugiau tokių užduočių: mokiq.lt')
+if (R / 'PAUSED').exists() or (R / 'PAUSED_TIKTOK').exists(): print('Paused: delete the PAUSED file to go on.'); sys.exit()
+now = D.datetime.now(D.timezone.utc); used = {x['id'] for x in done}; taken = {x['at'] for x in done}
+wait = [P for P in (json.loads(p.read_text()) for p in sorted((R / 'queue').glob('*.json'))) if P['kind'] == 'reel' and P['id'] not in used]
+slots = [None] if ONE else [s for d in range(DAYS) for t in TIMES for s in [D.datetime.combine((now.astimezone(VNO) + D.timedelta(d)).date(), D.time.fromisoformat(t), VNO).astimezone(D.timezone.utc)] if s > now + D.timedelta(minutes=20)]
+plan = [(s and s.isoformat(timespec='seconds').replace('+00:00', 'Z'), P) for s, P in zip([s for s in slots if s is None or s.isoformat(timespec='seconds').replace('+00:00', 'Z') not in taken], wait)]
+if DRY:
+    for s, P in plan: print(s or 'now', P['id'], caption(P).split('\n')[0])
+    print(len(wait), 'videos waiting'); sys.exit()
+if not wait: raise SystemExit('No videos left for TikTok.')
+ch = [(o['id'], c) for o in gql('query { account { organizations { id } } }')['account']['organizations'] for c in gql('query($o: OrganizationId!) { channels(input: {organizationId: $o}) { id name service isQueuePaused } }', o=o['id'])['channels'] if c['service'] == 'tiktok' and c['name'].lstrip('@') == 'mokiq.lt']
+if len(ch) != 1: raise SystemExit('Buffer does not have exactly one TikTok channel called mokiq.lt, not posting.')
+org, c = ch[0]
+bad = gql('query($o: OrganizationId!, $c: [ChannelId!]) { posts(input: {organizationId: $o, filter: {channelIds: $c, status: [error]}}) { edges { node { id dueAt error { message } } } } }', o=org, c=[c['id']])['posts']['edges'] or []
+M = 'mutation($i: CreatePostInput!) { createPost(input: $i) { ... on PostActionSuccess { post { id status dueAt } } ... on MutationError { message } } }'
+for s, P in plan:
+    i = {'text': caption(P), 'channelId': c['id'], 'schedulingType': 'automatic', 'mode': 'customScheduled' if s else 'shareNow', 'needsApproval': False,
+         'assets': [{'video': {'id': upload(R / 'media' / P['media'][0], org), 'metadata': {'thumbnailOffset': 1500}}}], 'metadata': {'tiktok': {'isBrandOrganic': True}}}  # our own product: TikTok wants that said
+    if s: i['dueAt'] = s
+    r = gql(M, i=i)['createPost']
+    if not r.get('post'): raise SystemExit(f"Buffer did not take {P['id']}: {r.get('message')}")
+    done.append({'id': P['id'], 'buffer': r['post']['id'], 'at': s or now.isoformat(timespec='seconds').replace('+00:00', 'Z')}); log.write_text(json.dumps(done, indent=0)); print('given to Buffer', P['id'], s or 'now')
+new = [e['node'] for e in bad if (e['node'].get('dueAt') or '') > (now - D.timedelta(days=2)).isoformat()]
+if new: raise SystemExit('TikTok refused earlier posts: ' + json.dumps(new, ensure_ascii=False)[:500])
