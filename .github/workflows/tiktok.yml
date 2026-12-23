@@ -3,7 +3,8 @@ on:
   workflow_dispatch:
     inputs:
       one: { description: 'Publish one video now', type: boolean, default: true }
-  # schedule is switched on after the first test video is seen on TikTok
+  schedule: # UTC. Plans today's and tomorrow's free times; Buffer publishes at the exact minute
+    - cron: '6 4 * * *'
 permissions: { contents: write }
 concurrency: post
 jobs:
