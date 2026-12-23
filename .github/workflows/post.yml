@@ -1,0 +1,22 @@
+name: post
+on:
+  workflow_dispatch:
+  schedule: # UTC; in winter Lithuania is +2: 7:12, 15:22, 17:37, 19:42
+    - cron: '12 5 * * *'
+    - cron: '22 13 * * *'
+    - cron: '37 15 * * *'
+    - cron: '42 17 * * *'
+permissions: { contents: write }
+concurrency: post
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 post.py
+        env: { IG_TOKEN: '${{ secrets.IG_TOKEN }}' }
+      - if: always()
+        run: |
+          git config user.name mokiq; git config user.email posts@users.noreply.github.com
+          git add -A; git diff --cached --quiet || { git commit -qm "posted"; git pull -q --rebase; git push -q; }
