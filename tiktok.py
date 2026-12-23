@@ -37,7 +37,7 @@ bad = gql('query($o: OrganizationId!, $c: [ChannelId!]) { posts(input: {organiza
 M = 'mutation($i: CreatePostInput!) { createPost(input: $i) { ... on PostActionSuccess { post { id status dueAt } } ... on MutationError { message } } }'
 for s, P in plan:
     i = {'text': caption(P), 'channelId': c['id'], 'schedulingType': 'automatic', 'mode': 'customScheduled' if s else 'shareNow', 'needsApproval': False,
-         'assets': [{'video': {'id': upload(R / 'media' / P['media'][0], org), 'metadata': {'thumbnailOffset': 1500}}}], 'metadata': {'tiktok': {'isBrandOrganic': True}}}  # our own product: TikTok wants that said
+         'assets': [{'video': {'id': upload(R / 'media' / P['media'][0], org), 'metadata': {'thumbnailOffset': 1500}}}], 'metadata': {'tiktok': {'isBrandOrganic': bool(P.get('promo'))}}}  # Rapol, 2026-12-23: label off; set promo only for posts that advertise mokiq itself
     if s: i['dueAt'] = s
     r = gql(M, i=i)['createPost']
     if not r.get('post'): raise SystemExit(f"Buffer did not take {P['id']}: {r.get('message')}")
