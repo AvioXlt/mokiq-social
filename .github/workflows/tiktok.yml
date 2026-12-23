@@ -4,9 +4,7 @@ on:
     inputs:
       one: { description: 'Publish one video now', type: boolean, default: true }
   schedule: # UTC. Plans today's and tomorrow's free times; Buffer publishes at the exact minute
-    - cron: '6 4 * * *'
-    - cron: '6 11 * * *'
-    - cron: '36 16 * * *'
+    - cron: '27 4-20/2 * * *'
 permissions: { contents: write }
 concurrency: post
 jobs:

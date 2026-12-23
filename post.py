@@ -19,6 +19,14 @@ def ready(i):
         if s.get('status_code') in ('ERROR', 'EXPIRED'): raise SystemExit(f'Media was refused: {s}')
         time.sleep(8)
     raise SystemExit('Media took too long')
+# GitHub starts timed runs late or skips them, so it is woken every half hour and posts only if a slot is due.
+import os, datetime as _d, zoneinfo as _z
+SLOTS = ['10:07', '15:22', '19:42']
+if os.environ.get('GITHUB_EVENT_NAME') == 'schedule':
+    _n = _d.datetime.now(_z.ZoneInfo('Europe/Vilnius')); _l = json.loads((R / 'posted.json').read_text())
+    _p = [_d.datetime.fromisoformat(str(x['at']).replace('Z', '+00:00')).astimezone(_n.tzinfo) for x in _l if x.get('at')]
+    _due = [t for t in SLOTS if t <= _n.strftime('%H:%M')]
+    if not _due or any(p.date() == _n.date() and p.strftime('%H:%M') >= _due[-1] for p in _p): print('nothing due'); sys.exit()
 if (R / 'PAUSED').exists(): print('Paused: delete the PAUSED file to go on.'); sys.exit()
 ids = {x['id'] for x in done}; wait = [p for p in sorted((R / 'queue').glob('*.json')) if p.stem not in ids]
 if not wait: raise SystemExit('The queue is empty.')
