@@ -6,7 +6,7 @@ python3 tiktok.py --one    publishes one video right now (for a test)
 python3 tiktok.py --dry    shows the plan, sends nothing"""
 import base64, datetime as D, json, os, pathlib, sys, urllib.error, urllib.request, zoneinfo
 R = pathlib.Path(__file__).parent; KEY = os.environ.get('BUFFER_KEY', ''); VNO = zoneinfo.ZoneInfo('Europe/Vilnius')
-TIMES = ['10:12', '11:34', '12:47', '14:06', '15:21', '16:38', '17:52', '19:09', '20:21', '21:33']; DAYS = 2; ROOM = 10  # Buffer's free plan holds 10 waiting posts; ONE = '--one' in sys.argv; DRY = '--dry' in sys.argv
+TIMES = ['10:12', '11:34', '12:47', '14:06', '15:21', '16:38', '17:52', '19:09', '20:21', '21:33']; DAYS = 2; ROOM = 10; ONE = '--one' in sys.argv; DRY = '--dry' in sys.argv  # Buffer's free plan holds 10 waiting posts
 log = R / 'tiktok.json'; done = json.loads(log.read_text()) if log.exists() else []
 def http(url, data, head):
     req = urllib.request.Request(url, data=data, headers={'Authorization': 'Bearer ' + KEY, 'User-Agent': 'mokiq-social', **head})
