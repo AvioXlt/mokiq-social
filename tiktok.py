@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Hands the next videos to Buffer, which publishes them on TikTok @mokiq.lt. Runs once a day in GitHub Actions; no computer needed.
 BUFFER_KEY comes from the repository secrets (scopes: posts, account, assets:read, assets:write).
-python3 tiktok.py          plans the free times of the next 2 days, 2 a day
+python3 tiktok.py          fills Buffer up to 10 waiting posts, 10 a day
 python3 tiktok.py --one    publishes one video right now (for a test)
 python3 tiktok.py --dry    shows the plan, sends nothing"""
 import base64, datetime as D, json, os, pathlib, sys, urllib.error, urllib.request, zoneinfo
 R = pathlib.Path(__file__).parent; KEY = os.environ.get('BUFFER_KEY', ''); VNO = zoneinfo.ZoneInfo('Europe/Vilnius')
-TIMES = ['12:14', '20:21']; DAYS = 2; ONE = '--one' in sys.argv; DRY = '--dry' in sys.argv
+TIMES = ['10:12', '11:34', '12:47', '14:06', '15:21', '16:38', '17:52', '19:09', '20:21', '21:33']; DAYS = 2; ROOM = 10  # Buffer's free plan holds 10 waiting posts; ONE = '--one' in sys.argv; DRY = '--dry' in sys.argv
 log = R / 'tiktok.json'; done = json.loads(log.read_text()) if log.exists() else []
 def http(url, data, head):
     req = urllib.request.Request(url, data=data, headers={'Authorization': 'Bearer ' + KEY, 'User-Agent': 'mokiq-social', **head})
@@ -16,8 +16,8 @@ def gql(q, **v):
     r = http('https://api.buffer.com', json.dumps({'query': q, 'variables': v}).encode(), {'Content-Type': 'application/json'})
     if r.get('errors'): raise SystemExit(f"Buffer refused: {json.dumps(r['errors'])[:500]}")
     return r['data']
-def upload(f, org):
-    b = f.read_bytes(); m = lambda s: base64.b64encode(s.encode()).decode()
+def upload(P, org):
+    f = pathlib.Path(P['id'] + '.mp4'); b = urllib.request.urlopen(P['src'], timeout=120).read() if P.get('src') else (R / 'media' / P['media'][0]).read_bytes(); m = lambda s: base64.b64encode(s.encode()).decode()
     a = http('https://uploads.buffer.com/uploads', b, {'Tus-Resumable': '1.0.0', 'Content-Type': 'application/offset+octet-stream', 'Upload-Metadata': f'filename {m(f.name)},organizationId {m(org)}', 'Upload-Length': str(len(b))})
     return a['id']
 def caption(P): return P['caption'].replace('Daugiau tokių užduočių rasi mokiq.lt, nuoroda profilyje.', 'Daugiau tokių užduočių: mokiq.lt')
@@ -26,6 +26,7 @@ now = D.datetime.now(D.timezone.utc); used = {x['id'] for x in done}; taken = {x
 wait = [P for P in (json.loads(p.read_text()) for p in sorted((R / 'queue').glob('*.json'))) if P['kind'] == 'reel' and P['id'] not in used]
 slots = [None] if ONE else [s for d in range(DAYS) for t in TIMES for s in [D.datetime.combine((now.astimezone(VNO) + D.timedelta(d)).date(), D.time.fromisoformat(t), VNO).astimezone(D.timezone.utc)] if s > now + D.timedelta(minutes=20)]
 plan = [(s and s.isoformat(timespec='seconds').replace('+00:00', 'Z'), P) for s, P in zip([s for s in slots if s is None or s.isoformat(timespec='seconds').replace('+00:00', 'Z') not in taken], wait)]
+if not ONE: plan = plan[:max(0, ROOM - sum(x['at'] > now.isoformat(timespec='seconds').replace('+00:00', 'Z') for x in done))]
 if DRY:
     for s, P in plan: print(s or 'now', P['id'], caption(P).split('\n')[0])
     print(len(wait), 'videos waiting'); sys.exit()
@@ -37,7 +38,7 @@ bad = gql('query($o: OrganizationId!, $c: [ChannelId!]) { posts(input: {organiza
 M = 'mutation($i: CreatePostInput!) { createPost(input: $i) { ... on PostActionSuccess { post { id status dueAt } } ... on MutationError { message } } }'
 for s, P in plan:
     i = {'text': caption(P), 'channelId': c['id'], 'schedulingType': 'automatic', 'mode': 'customScheduled' if s else 'shareNow', 'needsApproval': False,
-         'assets': [{'video': {'id': upload(R / 'media' / P['media'][0], org), 'metadata': {'thumbnailOffset': 1500}}}], 'metadata': {'tiktok': {'isBrandOrganic': bool(P.get('promo'))}}}  # Rapol, 2026-12-23: label off; set promo only for posts that advertise mokiq itself
+         'assets': [{'video': {'id': upload(P, org), 'metadata': {'thumbnailOffset': 1500}}}], 'metadata': {'tiktok': {'isBrandOrganic': bool(P.get('promo'))}}}  # Rapol, 2026-12-23: label off; set promo only for posts that advertise mokiq itself
     if s: i['dueAt'] = s
     r = gql(M, i=i)['createPost']
     if not r.get('post'): raise SystemExit(f"Buffer did not take {P['id']}: {r.get('message')}")

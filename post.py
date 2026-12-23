@@ -22,7 +22,7 @@ def ready(i):
 if (R / 'PAUSED').exists(): print('Paused: delete the PAUSED file to go on.'); sys.exit()
 ids = {x['id'] for x in done}; wait = [p for p in sorted((R / 'queue').glob('*.json')) if p.stem not in ids]
 if not wait: raise SystemExit('The queue is empty.')
-P = json.loads(wait[0].read_text()); urls = [MEDIA + m for m in P['media']]
+P = json.loads(wait[0].read_text()); urls = [P['src']] if P.get('src') else [MEDIA + m for m in P['media']]
 if DRY: print(P['id'], P['kind'], len(wait), 'waiting', urls[0], '\n' + P['caption']); sys.exit()
 mine = [x for x in call('me/assigned_instagram_accounts', 'GET', fields='id,username').get('data', []) if x.get('username') == 'mokiq.lt']
 if not mine: raise SystemExit('This key cannot see @mokiq.lt, not posting.')
@@ -31,5 +31,7 @@ if P['kind'] == 'reel': c = call(f'{u}/media', media_type='REELS', video_url=url
 else: c = call(f'{u}/media', media_type='CAROUSEL', caption=P['caption'], children=','.join(ready(call(f'{u}/media', image_url=x, is_carousel_item='true')['id']) for x in urls))['id']
 r = call(f'{u}/media_publish', creation_id=ready(c))
 done.append({'id': P['id'], 'ig': r['id'], 'at': datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds'), 'kind': P['kind'], 'topic': P.get('topic')}); log.write_text(json.dumps(done, indent=0))
-wait[0].unlink(); [(R / 'media' / m).unlink() for m in P['media']]  # keeps the public folder under the 50 MB the file host allows
+tt = {x['id'] for x in json.loads((R / 'tiktok.json').read_text())}
+if P['id'] in tt or P['kind'] != 'reel': wait[0].unlink()  # TikTok still needs the others
+[(R / 'media' / m).unlink(missing_ok=True) for m in P.get('media', [])]
 print('posted', P['id'], 'left', len(wait) - 1)
