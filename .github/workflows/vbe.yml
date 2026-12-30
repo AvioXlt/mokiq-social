@@ -1,0 +1,16 @@
+name: vbe
+on: { workflow_dispatch: {} }
+permissions: { contents: write }
+concurrency: post
+jobs:
+  vbe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 vbe.py
+        env: { IG_TOKEN: '${{ secrets.IG_TOKEN }}' }
+      - if: always()
+        run: |
+          git config user.name mokiq; git config user.email posts@users.noreply.github.com
+          git add -A; git diff --cached --quiet || { git commit -qm "vbe posted"; git pull -q --rebase; git push -q; }
